@@ -52,7 +52,7 @@
 		<dependency>
 			<groupId>io.springfox</groupId>
 			<artifactId>springfox-boot-starter</artifactId>
-			<version>${springfox.version}</version>
+			<version>3.0.0</version>
 		</dependency>
 		
 		<!-- AuthenticationAuthorization -->
@@ -102,7 +102,7 @@
 		<dependency>
 			<groupId>com.datastax.oss</groupId>
 			<artifactId>java-driver-core</artifactId>
-			<version>${cassandra-java-driver.version}</version>
+			<version>4.14.1</version>
 			<exclusions>
 				<exclusion>
 					<groupId>org.apache.tinkerpop</groupId>
@@ -113,17 +113,17 @@
 		<dependency>
 			<groupId>com.datastax.oss</groupId>
 			<artifactId>java-driver-query-builder</artifactId>
-			<version>${cassandra-java-driver.version}</version>
+			<version>4.16.0</version>
 		</dependency>
 		<dependency>
 			<groupId>com.datastax.oss</groupId>
 			<artifactId>java-driver-mapper-runtime</artifactId>
-			<version>${cassandra-java-driver.version}</version>
+			<version>4.16.0</version>
 		</dependency>
 		<dependency>
 			<groupId>com.datastax.oss</groupId>
 			<artifactId>native-protocol</artifactId>
-			<version>${cassandra-native-protocol.version}</version>
+			<version>1.4.11</version>
 		</dependency>
 
 		<!-- Tests -->
