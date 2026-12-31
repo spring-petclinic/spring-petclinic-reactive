@@ -71,6 +71,10 @@ public class OwnerReactiveServices {
 						.concatMap(entity -> populateOwner(MappingUtils.mapEntityAsOwner(entity), petTypes)));
 	}
 
+	public Mono<Boolean> ownerExists(Integer ownerId) {
+		return this.ownerRepository.existsById(ownerId);
+	}
+
 	public Mono<Owner> findOwnerById(Integer ownerId) {
 		return this.ownerRepository.findById(ownerId)
 				.map(MappingUtils::mapEntityAsOwner)

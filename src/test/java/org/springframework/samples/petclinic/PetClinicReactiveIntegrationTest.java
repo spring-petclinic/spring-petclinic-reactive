@@ -140,7 +140,33 @@ class PetClinicReactiveIntegrationTest {
 				.jsonPath("$.name").isEqualTo("Pixel Updated")
 				.jsonPath("$.ownerId").isEqualTo(createdOwner.id());
 
-		// 4. Add visit via Angular's nested POST /owners/{ownerId}/pets/{petId}/visits route
+		// 4. Reject orphan pet/visit creation on missing or mismatched parents
+		this.webClient.post()
+				.uri("/petclinic/api/owners/9999/pets")
+				.contentType(MediaType.APPLICATION_JSON)
+				.bodyValue("""
+						{
+						  "name": "Orphan",
+						  "birthDate": "2022-05-14",
+						  "type": { "id": 2, "name": "dog" }
+						}
+						""")
+				.exchange()
+				.expectStatus().isNotFound();
+
+		this.webClient.post()
+				.uri("/petclinic/api/owners/1/pets/{petId}/visits", createdPet.id())
+				.contentType(MediaType.APPLICATION_JSON)
+				.bodyValue("""
+						{
+						  "date": "2026-06-01",
+						  "description": "wrong owner"
+						}
+						""")
+				.exchange()
+				.expectStatus().isNotFound();
+
+		// 5. Add visit via Angular's nested POST /owners/{ownerId}/pets/{petId}/visits route
 		Visit createdVisit = this.webClient.post()
 				.uri("/petclinic/api/owners/{ownerId}/pets/{petId}/visits", createdOwner.id(), createdPet.id())
 				.contentType(MediaType.APPLICATION_JSON)
@@ -159,7 +185,7 @@ class PetClinicReactiveIntegrationTest {
 		assertThat(createdVisit.date()).isEqualTo(LocalDate.of(2026, 6, 1));
 		assertThat(createdVisit.petId()).isEqualTo(createdPet.id());
 
-		// 5. Fetch owner and verify nested pets & visits
+		// 6. Fetch owner and verify nested pets & visits
 		this.webClient.get()
 				.uri("/petclinic/api/owners/{ownerId}", createdOwner.id())
 				.exchange()
@@ -168,7 +194,7 @@ class PetClinicReactiveIntegrationTest {
 				.jsonPath("$.pets[0].name").isEqualTo("Pixel Updated")
 				.jsonPath("$.pets[0].visits[0].description").isEqualTo("annual checkup");
 
-		// 6. Delete visit and verify it is actually gone from Cassandra
+		// 7. Delete visit and verify it is actually gone from Cassandra
 		this.webClient.delete()
 				.uri("/petclinic/api/visits/{visitId}", createdVisit.id())
 				.exchange()
@@ -179,7 +205,7 @@ class PetClinicReactiveIntegrationTest {
 				.exchange()
 				.expectStatus().isNotFound();
 
-		// 7. Delete owner and verify owner and pet are cascaded
+		// 8. Delete owner and verify owner and pet are cascaded
 		this.webClient.delete()
 				.uri("/petclinic/api/owners/{ownerId}", createdOwner.id())
 				.exchange()

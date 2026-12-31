@@ -6,6 +6,7 @@ import java.nio.file.Path;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.cassandra.autoconfigure.CassandraConnectionDetails;
 import org.springframework.boot.cassandra.autoconfigure.CassandraProperties;
@@ -33,7 +34,7 @@ public class CassandraConfig {
 	private static final Logger LOGGER = LoggerFactory.getLogger(CassandraConfig.class);
 
 	@Bean
-	@ConditionalOnProperty(name = "petclinic.cassandra.create-keyspace", havingValue = "true", matchIfMissing = true)
+	@ConditionalOnExpression("${petclinic.cassandra.create-keyspace:true} && !${petclinic.astra.enable:false}")
 	CqlSessionBuilderCustomizer localKeyspaceCreator(
 			CassandraConnectionDetails connectionDetails,
 			CassandraProperties properties,

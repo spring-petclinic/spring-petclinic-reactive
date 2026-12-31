@@ -45,13 +45,16 @@ public class VisitReactiveServices {
 	}
 
 	public Mono<Visit> updateVisit(Integer visitId, Visit visit) {
-		Mono<Integer> petIdMono = (visit.petId() != null)
-				? Mono.just(visit.petId())
-				: this.visitRepository.findByIdVisitId(visitId).map(VisitEntity::petId);
-
-		return petIdMono
-				.map(petId -> visit.withId(visitId).withPetId(petId))
-				.flatMap(toSave -> this.visitRepository.save(MappingUtils.mapVisitAsEntity(toSave)))
+		return this.visitRepository.findByIdVisitId(visitId)
+				.flatMap(existing -> {
+					Integer targetPetId = (visit.petId() != null) ? visit.petId() : existing.petId();
+					boolean petChanged = !existing.petId().equals(targetPetId);
+					Visit toSave = visit.withId(visitId).withPetId(targetPetId);
+					return this.visitRepository.save(MappingUtils.mapVisitAsEntity(toSave))
+							.flatMap(saved -> petChanged
+									? this.visitRepository.delete(existing).thenReturn(saved)
+									: Mono.just(saved));
+				})
 				.map(MappingUtils::mapEntityAsVisit);
 	}
 

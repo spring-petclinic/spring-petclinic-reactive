@@ -45,6 +45,8 @@ CREATE TABLE IF NOT EXISTS petclinic_pet_by_owner (
   PRIMARY KEY ((owner_id), pet_id)
 );
 
+CREATE INDEX IF NOT EXISTS petclinic_idx_petid ON petclinic_pet_by_owner (pet_id);
+
 CREATE TABLE IF NOT EXISTS petclinic_visit_by_pet (
   pet_id      int,
   visit_id    int,
@@ -52,3 +54,5 @@ CREATE TABLE IF NOT EXISTS petclinic_visit_by_pet (
   description text,
   PRIMARY KEY ((pet_id), visit_id)
 );
+
+CREATE INDEX IF NOT EXISTS petclinic_idx_visitid ON petclinic_visit_by_pet (visit_id);

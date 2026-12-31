@@ -30,6 +30,7 @@ public class SecurityEnabledConfig {
 	SecurityWebFilterChain securityFilterChain(ServerHttpSecurity http) {
 		LOGGER.info("Authentication on APIs has been enabled");
 		return http
+				.cors(Customizer.withDefaults())
 				.csrf(ServerHttpSecurity.CsrfSpec::disable)
 				.authorizeExchange(exchanges -> exchanges
 						.pathMatchers(

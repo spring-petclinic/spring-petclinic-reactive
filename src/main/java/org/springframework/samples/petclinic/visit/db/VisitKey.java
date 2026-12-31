@@ -1,6 +1,7 @@
 package org.springframework.samples.petclinic.visit.db;
 
 import org.springframework.data.cassandra.core.cql.PrimaryKeyType;
+import org.springframework.data.cassandra.core.mapping.Indexed;
 import org.springframework.data.cassandra.core.mapping.PrimaryKeyClass;
 import org.springframework.data.cassandra.core.mapping.PrimaryKeyColumn;
 
@@ -10,6 +11,6 @@ import org.springframework.data.cassandra.core.mapping.PrimaryKeyColumn;
 @PrimaryKeyClass
 public record VisitKey(
 		@PrimaryKeyColumn(name = "pet_id", ordinal = 0, type = PrimaryKeyType.PARTITIONED) Integer petId,
-		@PrimaryKeyColumn(name = "visit_id", ordinal = 1, type = PrimaryKeyType.CLUSTERED) Integer visitId) {
+		@Indexed("petclinic_idx_visitid") @PrimaryKeyColumn(name = "visit_id", ordinal = 1, type = PrimaryKeyType.CLUSTERED) Integer visitId) {
 
 }

@@ -21,7 +21,7 @@ import org.springframework.test.web.reactive.server.WebTestClient;
 import reactor.core.publisher.Flux;
 
 @WebFluxTest(controllers = { VetReactiveController.class, HomeController.class })
-@Import(SecurityEnabledConfig.class)
+@Import({ SecurityEnabledConfig.class, WebFluxConfig.class })
 @TestPropertySource(properties = {
 		"petclinic.security.enable=true",
 		"management.tracing.enabled=false"
@@ -63,6 +63,18 @@ class SecurityEnabledConfigTest {
 				.exchange()
 				.expectStatus().isSeeOther()
 				.expectHeader().valueEquals(HttpHeaders.LOCATION, "/swagger-ui.html");
+	}
+
+	@Test
+	void shouldAllowUnauthenticatedCorsPreflightWhenSecurityEnabled() {
+		this.webClient.options()
+				.uri("http://localhost:9966/petclinic/api/vets")
+				.header(HttpHeaders.ORIGIN, "http://localhost:4200")
+				.header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "GET")
+				.header(HttpHeaders.ACCESS_CONTROL_REQUEST_HEADERS, HttpHeaders.AUTHORIZATION)
+				.exchange()
+				.expectStatus().isOk()
+				.expectHeader().valueEquals(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, "http://localhost:4200");
 	}
 
 }

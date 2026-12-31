@@ -1,6 +1,5 @@
 package org.springframework.samples.petclinic.visit.db;
 
-import org.springframework.data.cassandra.repository.AllowFiltering;
 import org.springframework.data.cassandra.repository.ReactiveCassandraRepository;
 
 import reactor.core.publisher.Flux;
@@ -13,7 +12,6 @@ public interface VisitReactiveRepository extends ReactiveCassandraRepository<Vis
 
 	Flux<VisitEntity> findByIdPetId(Integer petId);
 
-	@AllowFiltering
 	Mono<VisitEntity> findByIdVisitId(Integer visitId);
 
 }

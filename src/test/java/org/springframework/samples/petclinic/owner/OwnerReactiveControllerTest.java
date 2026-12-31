@@ -125,6 +125,7 @@ class OwnerReactiveControllerTest {
 	@Test
 	void shouldAddPetToOwnerViaNestedEndpoint() {
 		Pet created = new Pet(7, "Leo", LocalDate.of(2020, 9, 7), new PetType(1, "cat"), 1, List.of());
+		given(this.ownerServices.ownerExists(1)).willReturn(Mono.just(true));
 		given(this.petServices.createPet(any(Pet.class))).willReturn(Mono.just(created));
 
 		this.webClient.post()
@@ -146,8 +147,27 @@ class OwnerReactiveControllerTest {
 	}
 
 	@Test
+	void shouldReturnNotFoundWhenAddingPetToMissingOwner() {
+		given(this.ownerServices.ownerExists(99)).willReturn(Mono.just(false));
+
+		this.webClient.post()
+				.uri("/petclinic/api/owners/99/pets")
+				.contentType(MediaType.APPLICATION_JSON)
+				.bodyValue("""
+						{
+						  "name": "Leo",
+						  "birthDate": "2020-09-07",
+						  "type": { "id": 1, "name": "cat" }
+						}
+						""")
+				.exchange()
+				.expectStatus().isNotFound();
+	}
+
+	@Test
 	void shouldAddVisitToPetViaNestedEndpoint() {
 		Visit created = new Visit(11, LocalDate.of(2026, 4, 10), "annual vaccination", 7);
+		given(this.petServices.petExistsForOwner(1, 7)).willReturn(Mono.just(true));
 		given(this.visitServices.createVisit(any(Visit.class))).willReturn(Mono.just(created));
 
 		this.webClient.post()
@@ -165,6 +185,23 @@ class OwnerReactiveControllerTest {
 				.jsonPath("$.id").isEqualTo(11)
 				.jsonPath("$.petId").isEqualTo(7)
 				.jsonPath("$.date").isEqualTo("2026-04-10");
+	}
+
+	@Test
+	void shouldReturnNotFoundWhenAddingVisitToMissingOrMismatchedPet() {
+		given(this.petServices.petExistsForOwner(99, 7)).willReturn(Mono.just(false));
+
+		this.webClient.post()
+				.uri("/petclinic/api/owners/99/pets/7/visits")
+				.contentType(MediaType.APPLICATION_JSON)
+				.bodyValue("""
+						{
+						  "date": "2026-04-10",
+						  "description": "annual vaccination"
+						}
+						""")
+				.exchange()
+				.expectStatus().isNotFound();
 	}
 
 }

@@ -4,6 +4,7 @@ import java.util.Comparator;
 import java.util.Map;
 
 import org.springframework.samples.petclinic.pet.db.PetEntity;
+import org.springframework.samples.petclinic.pet.db.PetKey;
 import org.springframework.samples.petclinic.pet.db.PetReactiveRepository;
 import org.springframework.samples.petclinic.pet.db.PetTypeEntity;
 import org.springframework.samples.petclinic.pet.db.PetTypeReactiveRepository;
@@ -51,6 +52,10 @@ public class PetReactiveServices {
 						.concatMap(this::populateVisits));
 	}
 
+	public Mono<Boolean> petExistsForOwner(Integer ownerId, Integer petId) {
+		return this.petRepository.existsById(new PetKey(ownerId, petId));
+	}
+
 	public Mono<Pet> findPetById(Integer petId) {
 		return this.petRepository.findByIdPetId(petId)
 				.zipWith(loadPetTypesMap())
@@ -68,16 +73,19 @@ public class PetReactiveServices {
 	}
 
 	public Mono<Pet> updatePet(Integer petId, Pet pet) {
-		Mono<Integer> ownerIdMono = (pet.ownerId() != null)
-				? Mono.just(pet.ownerId())
-				: this.petRepository.findByIdPetId(petId).map(PetEntity::ownerId);
-
-		return ownerIdMono
-				.map(ownerId -> pet.withId(petId).withOwnerId(ownerId))
-				.flatMap(this::resolvePetType)
-				.flatMap(resolved -> this.petRepository.save(MappingUtils.mapPetAsEntity(resolved)))
-				.zipWith(loadPetTypesMap())
-				.map(tuple -> MappingUtils.mapEntityAsPet(tuple.getT1(), tuple.getT2()))
+		return this.petRepository.findByIdPetId(petId)
+				.flatMap(existing -> {
+					Integer targetOwnerId = (pet.ownerId() != null) ? pet.ownerId() : existing.ownerId();
+					boolean ownerChanged = !existing.ownerId().equals(targetOwnerId);
+					Pet toSave = pet.withId(petId).withOwnerId(targetOwnerId);
+					return resolvePetType(toSave)
+							.flatMap(resolved -> this.petRepository.save(MappingUtils.mapPetAsEntity(resolved)))
+							.flatMap(saved -> ownerChanged
+									? this.petRepository.delete(existing).thenReturn(saved)
+									: Mono.just(saved));
+				})
+				.flatMap(saved -> loadPetTypesMap()
+						.map(petTypes -> MappingUtils.mapEntityAsPet(saved, petTypes)))
 				.flatMap(this::populateVisits);
 	}
 

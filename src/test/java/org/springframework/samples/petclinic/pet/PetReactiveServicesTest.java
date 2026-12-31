@@ -67,6 +67,35 @@ class PetReactiveServicesTest {
 	}
 
 	@Test
+	void shouldDeleteOldKeyWhenReassigningPetToAnotherOwner() {
+		PetEntity existing = new PetEntity(new PetKey(5, 10), 1, "cat", "Leo", LocalDate.of(2010, 9, 7));
+		PetEntity reassigned = new PetEntity(new PetKey(6, 10), 1, "cat", "Leo", LocalDate.of(2010, 9, 7));
+		Pet payload = new Pet(10, "Leo", LocalDate.of(2010, 9, 7), new PetType(1, "cat"), 6, List.of());
+
+		given(this.petRepository.findByIdPetId(10)).willReturn(Mono.just(existing));
+		given(this.petTypeRepository.findById(1)).willReturn(Mono.just(new PetTypeEntity(1, "cat")));
+		given(this.petRepository.save(any(PetEntity.class))).willReturn(Mono.just(reassigned));
+		given(this.petRepository.delete(existing)).willReturn(Mono.empty());
+		given(this.petTypeRepository.findAll()).willReturn(Flux.just(new PetTypeEntity(1, "cat")));
+		given(this.visitRepository.findByIdPetId(10)).willReturn(Flux.empty());
+
+		StepVerifier.create(this.petServices.updatePet(10, payload))
+				.expectNextMatches(pet -> pet.ownerId().equals(6))
+				.verifyComplete();
+
+		verify(this.petRepository).delete(existing);
+	}
+
+	@Test
+	void shouldReturnEmptyWhenUpdatingMissingPet() {
+		Pet payload = new Pet(999, "Ghost", LocalDate.of(2020, 1, 1), new PetType(1, "cat"), 1, List.of());
+		given(this.petRepository.findByIdPetId(999)).willReturn(Mono.empty());
+
+		StepVerifier.create(this.petServices.updatePet(999, payload))
+				.verifyComplete();
+	}
+
+	@Test
 	void shouldDeleteVisitsAndPetReactively() {
 		PetEntity existing = new PetEntity(new PetKey(5, 10), 1, "cat", "Leo", LocalDate.of(2010, 9, 7));
 		VisitEntity visit = new VisitEntity(new VisitKey(10, 20), LocalDate.of(2024, 5, 1), "checkup");

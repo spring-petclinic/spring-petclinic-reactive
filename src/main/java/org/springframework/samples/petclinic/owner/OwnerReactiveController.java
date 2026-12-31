@@ -121,33 +121,41 @@ public class OwnerReactiveController {
 	@Operation(summary = "Create a new pet for an owner")
 	@ApiResponses({
 			@ApiResponse(responseCode = "201", description = "Pet created"),
-			@ApiResponse(responseCode = "400", description = "Invalid pet payload")
+			@ApiResponse(responseCode = "400", description = "Invalid pet payload"),
+			@ApiResponse(responseCode = "404", description = "Owner not found")
 	})
 	public Mono<ResponseEntity<Pet>> addPetToOwner(
 			UriComponentsBuilder uc,
 			@PathVariable("ownerId") Integer ownerId,
 			@Valid @RequestBody Pet pet) {
-		return this.petServices.createPet(pet.withId(null).withOwnerId(ownerId))
+		return this.ownerServices.ownerExists(ownerId)
+				.filter(Boolean::booleanValue)
+				.flatMap(exists -> this.petServices.createPet(pet.withId(null).withOwnerId(ownerId)))
 				.map(created -> ResponseEntity
 						.created(uc.path("/petclinic/api/pets/{id}").buildAndExpand(created.id()).toUri())
-						.body(created));
+						.body(created))
+				.defaultIfEmpty(ResponseEntity.notFound().build());
 	}
 
 	@PostMapping(value = "/{ownerId}/pets/{petId}/visits", consumes = APPLICATION_JSON_VALUE, produces = APPLICATION_JSON_VALUE)
 	@Operation(summary = "Create a new visit for an owner's pet")
 	@ApiResponses({
 			@ApiResponse(responseCode = "201", description = "Visit created"),
-			@ApiResponse(responseCode = "400", description = "Invalid visit payload")
+			@ApiResponse(responseCode = "400", description = "Invalid visit payload"),
+			@ApiResponse(responseCode = "404", description = "Owner or pet not found")
 	})
 	public Mono<ResponseEntity<Visit>> addVisitToPet(
 			UriComponentsBuilder uc,
 			@PathVariable("ownerId") Integer ownerId,
 			@PathVariable("petId") Integer petId,
 			@Valid @RequestBody Visit visit) {
-		return this.visitServices.createVisit(visit.withId(null).withPetId(petId))
+		return this.petServices.petExistsForOwner(ownerId, petId)
+				.filter(Boolean::booleanValue)
+				.flatMap(exists -> this.visitServices.createVisit(visit.withId(null).withPetId(petId)))
 				.map(created -> ResponseEntity
 						.created(uc.path("/petclinic/api/visits/{id}").buildAndExpand(created.id()).toUri())
-						.body(created));
+						.body(created))
+				.defaultIfEmpty(ResponseEntity.notFound().build());
 	}
 
 }
