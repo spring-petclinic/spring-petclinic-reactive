@@ -1,82 +1,170 @@
 package org.springframework.samples.petclinic.owner;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.BDDMockito.given;
 
-import java.io.UnsupportedEncodingException;
-import java.util.HashSet;
-import java.util.UUID;
+import java.time.LocalDate;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.reactive.WebFluxTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.context.annotation.Bean;
+import org.springframework.boot.webflux.test.autoconfigure.WebFluxTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
+import org.springframework.samples.petclinic.conf.GlobalExceptionHandler;
 import org.springframework.samples.petclinic.conf.SecurityDisabledConfig;
-import org.springframework.samples.petclinic.owner.db.OwnerReactiveDao;
 import org.springframework.samples.petclinic.pet.Pet;
-import org.springframework.samples.petclinic.pet.db.PetReactiveDao;
-import org.springframework.samples.petclinic.visit.db.VisitReactiveDao;
-import org.springframework.security.config.web.server.ServerHttpSecurity;
-import org.springframework.security.web.server.SecurityWebFilterChain;
+import org.springframework.samples.petclinic.pet.PetReactiveServices;
+import org.springframework.samples.petclinic.pet.PetType;
+import org.springframework.samples.petclinic.visit.Visit;
+import org.springframework.samples.petclinic.visit.VisitReactiveServices;
 import org.springframework.test.context.TestPropertySource;
-import org.springframework.test.context.junit.jupiter.SpringExtension;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.reactive.server.WebTestClient;
-import org.springframework.util.Base64Utils;
-import org.springframework.web.reactive.function.BodyInserters;
 
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
-/**
- * Testing the {@link OwnerReactiveController} layer.
- *
- * @author Cedrick LUNVEN (@clunven)
- */
-@ExtendWith(SpringExtension.class)
 @WebFluxTest(controllers = OwnerReactiveController.class)
-@Import({OwnerReactiveServices.class, SecurityDisabledConfig.class})
+@Import({ SecurityDisabledConfig.class, GlobalExceptionHandler.class })
 @TestPropertySource(locations = "/application-test.properties")
-public class OwnerReactiveControllerTest {
-    
-    @MockBean
-    PetReactiveDao petDao;
-    
-    @MockBean
-    VisitReactiveDao visitDao;
+class OwnerReactiveControllerTest {
 
-    @MockBean
-    OwnerReactiveDao ownerDao;
-    
-    @MockBean
-    OwnerReactiveServices ownerServices;
- 
-    @Autowired
-    private WebTestClient webClient;
-   
-    @Test
-    void testCreateOwner() throws UnsupportedEncodingException {
-        Owner o1 = new Owner(UUID.fromString("11111111-1111-1111-1111-111111111111"), "John", 
-                                "Connor", "T800 street", "Detroit", "0123456789", new HashSet<Pet>());
-        Mockito.when(ownerServices.createOwner(any())).thenReturn(Mono.just(o1));
-        
-        webClient.post()
-                 .uri("/petclinic/api/owners")
-                 .contentType(MediaType.APPLICATION_JSON)
-                 .header("Authorization", "Basic " + Base64Utils
-                         .encodeToString(("user:user").getBytes("UTF-8")))
-                 .body(BodyInserters.fromValue(o1))
-                 .exchange()
-                 .expectStatus().isCreated()
-                 .expectBody(Owner.class);
-        
-        // KO as the UID is generated at controller side, not same object
-        // Mockito.verify(ownerDao, times(1)).save(dto);
-        // <--
-    }
-    
+	@MockitoBean
+	private OwnerReactiveServices ownerServices;
+
+	@MockitoBean
+	private PetReactiveServices petServices;
+
+	@MockitoBean
+	private VisitReactiveServices visitServices;
+
+	@Autowired
+	private WebTestClient webClient;
+
+	private final Owner sampleOwner = new Owner(1, "John", "Connor", "T800 street", "Detroit", "0123456789", List.of());
+
+	@Test
+	void shouldListOwnersFilteredByLastName() {
+		given(this.ownerServices.findOwnersByName("Con")).willReturn(Flux.just(this.sampleOwner));
+
+		this.webClient.get()
+				.uri("/petclinic/api/owners?lastName=Con")
+				.exchange()
+				.expectStatus().isOk()
+				.expectBody()
+				.jsonPath("$[0].id").isEqualTo(1)
+				.jsonPath("$[0].lastName").isEqualTo("Connor");
+	}
+
+	@Test
+	void shouldReturnNotFoundWhenOwnerMissing() {
+		given(this.ownerServices.findOwnerById(99)).willReturn(Mono.empty());
+
+		this.webClient.get()
+				.uri("/petclinic/api/owners/99")
+				.exchange()
+				.expectStatus().isNotFound();
+	}
+
+	@Test
+	void shouldCreateOwner() {
+		given(this.ownerServices.createOwner(any(Owner.class))).willReturn(Mono.just(this.sampleOwner));
+
+		this.webClient.post()
+				.uri("/petclinic/api/owners")
+				.contentType(MediaType.APPLICATION_JSON)
+				.bodyValue(this.sampleOwner)
+				.exchange()
+				.expectStatus().isCreated()
+				.expectHeader().valueMatches("Location", ".*/petclinic/api/owners/1")
+				.expectBody()
+				.jsonPath("$.id").isEqualTo(1)
+				.jsonPath("$.firstName").isEqualTo("John");
+	}
+
+	@Test
+	void shouldRejectInvalidOwnerWithBadRequest() {
+		Owner invalid = new Owner(null, "", "", "", "", "", List.of());
+
+		this.webClient.post()
+				.uri("/petclinic/api/owners")
+				.contentType(MediaType.APPLICATION_JSON)
+				.bodyValue(invalid)
+				.exchange()
+				.expectStatus().isBadRequest()
+				.expectBody()
+				.jsonPath("$.firstName").exists();
+	}
+
+	@Test
+	void shouldUpdateOwner() {
+		given(this.ownerServices.updateOwner(eq(1), any(Owner.class))).willReturn(Mono.just(this.sampleOwner));
+
+		this.webClient.put()
+				.uri("/petclinic/api/owners/1")
+				.contentType(MediaType.APPLICATION_JSON)
+				.bodyValue(this.sampleOwner)
+				.exchange()
+				.expectStatus().isOk()
+				.expectBody()
+				.jsonPath("$.id").isEqualTo(1);
+	}
+
+	@Test
+	void shouldDeleteOwner() {
+		given(this.ownerServices.deleteOwner(1)).willReturn(Mono.empty());
+
+		this.webClient.delete()
+				.uri("/petclinic/api/owners/1")
+				.exchange()
+				.expectStatus().isNoContent();
+	}
+
+	@Test
+	void shouldAddPetToOwnerViaNestedEndpoint() {
+		Pet created = new Pet(7, "Leo", LocalDate.of(2020, 9, 7), new PetType(1, "cat"), 1, List.of());
+		given(this.petServices.createPet(any(Pet.class))).willReturn(Mono.just(created));
+
+		this.webClient.post()
+				.uri("/petclinic/api/owners/1/pets")
+				.contentType(MediaType.APPLICATION_JSON)
+				.bodyValue("""
+						{
+						  "name": "Leo",
+						  "birthDate": "2020-09-07",
+						  "type": { "id": 1, "name": "cat" }
+						}
+						""")
+				.exchange()
+				.expectStatus().isCreated()
+				.expectBody()
+				.jsonPath("$.id").isEqualTo(7)
+				.jsonPath("$.ownerId").isEqualTo(1)
+				.jsonPath("$.birthDate").isEqualTo("2020-09-07");
+	}
+
+	@Test
+	void shouldAddVisitToPetViaNestedEndpoint() {
+		Visit created = new Visit(11, LocalDate.of(2026, 4, 10), "annual vaccination", 7);
+		given(this.visitServices.createVisit(any(Visit.class))).willReturn(Mono.just(created));
+
+		this.webClient.post()
+				.uri("/petclinic/api/owners/1/pets/7/visits")
+				.contentType(MediaType.APPLICATION_JSON)
+				.bodyValue("""
+						{
+						  "date": "2026-04-10",
+						  "description": "annual vaccination"
+						}
+						""")
+				.exchange()
+				.expectStatus().isCreated()
+				.expectBody()
+				.jsonPath("$.id").isEqualTo(11)
+				.jsonPath("$.petId").isEqualTo(7)
+				.jsonPath("$.date").isEqualTo("2026-04-10");
+	}
 
 }

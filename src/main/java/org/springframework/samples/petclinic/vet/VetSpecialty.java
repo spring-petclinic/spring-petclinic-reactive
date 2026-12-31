@@ -1,30 +1,17 @@
 package org.springframework.samples.petclinic.vet;
 
-import java.io.Serializable;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import jakarta.validation.constraints.NotBlank;
 
 /**
- * Represent a vet specialty at presentation layer (REST)
+ * REST representation of a Vet Specialty.
  */
-@Data
-@NoArgsConstructor
-public class VetSpecialty implements Serializable {
-    
-    /** Serial. */
-    private static final long serialVersionUID = -6848331396030706076L;
+@JsonIgnoreProperties(ignoreUnknown = true)
+public record VetSpecialty(Integer id, @NotBlank String name) {
 
-    /** identifier for the specialty. */
-    private String id;
-    
-    /** name for the specialty (same as id in Cassandra DB>) */
-    private String name;
-    
-    /** Constructor with single Parameter. */
-    public VetSpecialty(String name) {
-        this.id   = name;
-        this.name = name;
-    }
+	public VetSpecialty withId(Integer newId) {
+		return new VetSpecialty(newId, this.name);
+	}
 
 }
