@@ -1,59 +1,26 @@
 package org.springframework.samples.petclinic.vet.db;
 
-import java.io.Serializable;
-import java.util.HashSet;
 import java.util.Set;
-import java.util.UUID;
 
-import com.datastax.oss.driver.api.mapper.annotations.CqlName;
-import com.datastax.oss.driver.api.mapper.annotations.Entity;
-import com.datastax.oss.driver.api.mapper.annotations.PartitionKey;
-
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import org.springframework.data.cassandra.core.mapping.Column;
+import org.springframework.data.cassandra.core.mapping.Indexed;
+import org.springframework.data.cassandra.core.mapping.PrimaryKey;
+import org.springframework.data.cassandra.core.mapping.Table;
 
 /**
- * Represents a Veterinarians (Vet) in the Data Accesslayer (Cassandra)
- *
- * @author Cedrick LUNVEN (@clunven)
-*/
-@Data
-@Entity
-@NoArgsConstructor
-@AllArgsConstructor
-@CqlName(VetEntity.VET_TABLE)
-public class VetEntity implements Serializable {
+ * Cassandra entity representing a Veterinarian in table {@code petclinic_vet}.
+ */
+@Table(VetEntity.VET_TABLE)
+public record VetEntity(
+		@PrimaryKey Integer id,
+		@Column("first_name") String firstName,
+		@Indexed("petclinic_idx_vetname") @Column("last_name") String lastName,
+		@Column("specialty_ids") Set<Integer> specialtyIds) {
 
-    /** Serial. */
-    private static final long serialVersionUID = 7407715795842376538L;
-    
-    /** Groups Constant. */
-    public static final String VET_TABLE            = "petclinic_vet";
-    public static final String VET_ATT_ID           = "id";
-    public static final String VET_ATT_LASTNAME     = "last_name";
-    public static final String VET_ATT_FIRSTNAME    = "first_name";
-    public static final String VET_ATT_SPECIALTIES  = "specialties";
-    public static final String VET_IDX_NAME         = "petclinic_idx_vetname";
+	public static final String VET_TABLE = "petclinic_vet";
 
-    @PartitionKey
-    @CqlName(VET_ATT_ID)
-    private UUID id;
+	public VetEntity {
+		specialtyIds = (specialtyIds != null) ? Set.copyOf(specialtyIds) : Set.of();
+	}
 
-    @CqlName(VET_ATT_FIRSTNAME)
-    private String firstName;
-
-    @CqlName(VET_ATT_LASTNAME)
-    private String lastName;
-    
-    @CqlName(VET_ATT_SPECIALTIES)
-    private Set<String> specialties = new HashSet<>();  
-        
-    /**
-     * Constructor with initialized uid
-     */
-    public VetEntity(String uid) {
-        this.id = UUID.fromString(uid);
-    }
-    
 }

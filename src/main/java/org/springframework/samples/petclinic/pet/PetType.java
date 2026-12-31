@@ -1,32 +1,17 @@
 package org.springframework.samples.petclinic.pet;
 
-import java.io.Serializable;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import jakarta.validation.constraints.NotBlank;
 
 /**
- * Represent a PetType in the presentation layer (REST) 
- *
- * As name is used as primary no need for 2 fields but this is the structure
- * expected from the Angular used to work with this demo.  
+ * REST representation of a Pet Type.
  */
-@Data
-@NoArgsConstructor
-public class PetType implements Serializable {
-    
-    /** Serial. */
-    private static final long serialVersionUID = -6848331396030706076L;
+@JsonIgnoreProperties(ignoreUnknown = true)
+public record PetType(Integer id, @NotBlank String name) {
 
-    /** Pet identifier (which is also the name). */
-    private String id;
-    
-    /** Pet name (which is also the identifer). */
-    private String name;
-    
-    /** Constuctor with the name. */
-    public PetType(String name) {
-        this.id   = name;
-        this.name = name;
-    }
+	public PetType withId(Integer newId) {
+		return new PetType(newId, this.name);
+	}
+
 }

@@ -1,41 +1,36 @@
 package org.springframework.samples.petclinic.owner;
 
-import java.io.Serializable;
-import java.util.HashSet;
-import java.util.Set;
-import java.util.UUID;
+import java.util.List;
 
 import org.springframework.samples.petclinic.pet.Pet;
 
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
+import jakarta.validation.constraints.NotBlank;
 
 /**
- * Represents an Owner (Owner) in the presentation layer (REST)
+ * REST representation of an Owner.
  */
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
-public class Owner implements Serializable {
+@JsonIgnoreProperties(ignoreUnknown = true)
+public record Owner(
+		Integer id,
+		@NotBlank String firstName,
+		@NotBlank String lastName,
+		@NotBlank String address,
+		@NotBlank String city,
+		@NotBlank String telephone,
+		List<Pet> pets) {
 
-    /** Serial. */
-    private static final long serialVersionUID = -140951859331681727L;
-    
-    private UUID id;
-    private String firstName;
-    private String lastName;
-    private String address;
-    private String city;
-    private String telephone;
-    private Set<Pet> pets = new HashSet<>();
-    
-    public Owner(UUID uid) {
-        this.id = uid;
-    }
-    
-    public Owner(String uid) {
-        this.id = UUID.fromString(uid);
-    }
-    
+	public Owner {
+		pets = (pets != null) ? List.copyOf(pets) : List.of();
+	}
+
+	public Owner withId(Integer newId) {
+		return new Owner(newId, this.firstName, this.lastName, this.address, this.city, this.telephone, this.pets);
+	}
+
+	public Owner withPets(List<Pet> newPets) {
+		return new Owner(this.id, this.firstName, this.lastName, this.address, this.city, this.telephone, newPets);
+	}
+
 }

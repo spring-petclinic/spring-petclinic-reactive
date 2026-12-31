@@ -1,4 +1,4 @@
-FROM grafana/grafana:5.2.4
-ADD ./provisioning /etc/grafana/provisioning
-ADD ./grafana.ini /etc/grafana/grafana.ini
-ADD ./dashboards /var/lib/grafana/dashboards
+FROM grafana/grafana:11.5.2
+COPY ./provisioning /etc/grafana/provisioning
+COPY ./grafana.ini /etc/grafana/grafana.ini
+COPY ./dashboards /var/lib/grafana/dashboards

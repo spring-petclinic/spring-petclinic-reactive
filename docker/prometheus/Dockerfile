@@ -1,2 +1,2 @@
-FROM prom/prometheus:v2.4.2
-ADD prometheus.yml /etc/prometheus/
+FROM prom/prometheus:v3.2.1
+COPY prometheus.yml /etc/prometheus/prometheus.yml

@@ -1,166 +1,141 @@
 package org.springframework.samples.petclinic.utils;
 
-import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
-import java.util.HashSet;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
-import javax.validation.constraints.NotBlank;
-import javax.validation.constraints.NotNull;
-
-import org.springframework.lang.NonNull;
 import org.springframework.samples.petclinic.owner.Owner;
 import org.springframework.samples.petclinic.owner.db.OwnerEntity;
 import org.springframework.samples.petclinic.pet.Pet;
 import org.springframework.samples.petclinic.pet.PetType;
 import org.springframework.samples.petclinic.pet.db.PetEntity;
+import org.springframework.samples.petclinic.pet.db.PetKey;
+import org.springframework.samples.petclinic.pet.db.PetTypeEntity;
 import org.springframework.samples.petclinic.vet.Vet;
 import org.springframework.samples.petclinic.vet.VetSpecialty;
+import org.springframework.samples.petclinic.vet.db.SpecialtyEntity;
 import org.springframework.samples.petclinic.vet.db.VetEntity;
 import org.springframework.samples.petclinic.visit.Visit;
 import org.springframework.samples.petclinic.visit.db.VisitEntity;
+import org.springframework.samples.petclinic.visit.db.VisitKey;
 
 /**
- * The objects used in the DAOs are not the same as the one exposed in the REST API.
- * The purpose is to decouple exposition layer from implementation.
- * 
- * We enforce data conversion using a {@link DateTimeFormatter} instead of delegating 
- * data conversion to the Jackson framework.
+ * Pure mapping utilities between Cassandra entities and REST DTOs.
  */
-public class MappingUtils {
-    
-    /** Date format to be used in the REST API. (which can only use Strings). */
-    private static DateTimeFormatter FORMATTER = DateTimeFormatter.ofPattern("yyyy/MM/dd");
+public final class MappingUtils {
 
-    /** Hide constructor to enforce static usage. */
-    private MappingUtils() {}
-    
-    /**
-     * Convert a {@link LocalDate} to a String using the forma yyyy/MM/dd.
-     */
-    public static String localDate2String(@NonNull LocalDate source) {
-        return FORMATTER.format(source);
-    }
-    
-    /**
-     * Parse a String as a {@link LocalDate} expecting formay yyyy/MM/dd.
-     */
-    public static LocalDate string2LocalDate(@NotBlank String source) {
-        return LocalDate.from(FORMATTER.parse(source));
-    }
-    
-    /**
-     * Working with PET business domain.
-     *
-     * Map the Entity (dao layer) to web bean (exposition layer).
-     */
-    public static Pet mapEntityAsPet(@NotNull PetEntity entity) {
-        Pet wb = new Pet();
-        wb.setId(entity.getPetId());
-        wb.setOwner(new Owner(entity.getOwnerId()));
-        wb.setName(entity.getName());
-        wb.setType(new PetType(entity.getPetType()));
-        wb.setBirthDate(localDate2String(entity.getBirthDate()));
-        return wb;
-    }
-    
-    public static Vet mapEntityAsVet(@NotNull VetEntity dto) {
-        Vet v = new Vet();
-        v.setId(dto.getId());
-        v.setFirstName( dto.getFirstName());
-        v.setLastName(dto.getLastName());
-        v.setSpecialties(dto.getSpecialties()
-                   .stream()
-                   .map(VetSpecialty::new)
-                   .collect(Collectors.toSet()));
-        return v;
-    }
-    
-    public static VetEntity mapVetAsEntity(@NotNull Vet vet) {
-       return new VetEntity(vet.getId(), vet.getFirstName(), vet.getLastName(), 
-                vet.getSpecialties().stream()
-                          .map(VetSpecialty::getName)
-                          .collect(Collectors.toSet()));
-    }
-    
-    /**
-     * Working with PET business domain.
-     *
-     * Map the web bean (exposition layer) to Entity (dao layer).
-     */
-    public static PetEntity mapPetAsEntity(@NonNull Pet wb) {
-        PetEntity entity = new PetEntity();
-        entity.setPetId(wb.getId());
-        entity.setOwnerId(wb.getOwner().getId());
-        entity.setName(wb.getName());
-        entity.setBirthDate(string2LocalDate(wb.getBirthDate()));
-        entity.setPetType(wb.getType().getName());
-        return entity;
-    }
-    
-    /**
-     * Working with OWNER business domain.
-     *
-     * Map the Entity (dao layer) to web bean (exposition layer).
-     */
-    public static Owner mapEntityAsOwner(@NotNull OwnerEntity o) {
-        Objects.requireNonNull(o);
-        Owner wb = new Owner();
-        wb.setAddress(o.getAddress());
-        wb.setCity(o.getCity());
-        wb.setFirstName(o.getFirstName());
-        wb.setLastName(o.getLastName());
-        wb.setTelephone(o.getTelephone());
-        wb.setPets(new HashSet<>());
-        wb.setId(o.getId());
-        return wb;
-    }
-    
-    /**
-     * Working with OWNER business domain.
-     *
-     * Map the web bean (exposition layer) to Entity (dao layer).
-     */
-    public static OwnerEntity mapOwnerAsEntity(@NotNull Owner wb) {
-        OwnerEntity o = new OwnerEntity();
-        o.setId(wb.getId());
-        o.setAddress(wb.getAddress());
-        o.setCity(wb.getCity());
-        o.setFirstName(wb.getFirstName());
-        o.setLastName(wb.getLastName());
-        o.setTelephone(wb.getTelephone());
-        return o;
-    }
-    
-    /**
-     * Working with VISIT business domain.
-     *
-     * Map the Entity (dao layer) to web bean (exposition layer).
-     */
-    public static Visit mapEntityAsVisit(@NotNull VisitEntity entity) {
-        Objects.requireNonNull(entity);
-        Visit wb = new Visit();
-        wb.setId(entity.getVisitId());
-        wb.setDescription(entity.getDescription());
-        wb.setDate(localDate2String(entity.getVisitDate()));
-        wb.setPet(new Pet(entity.getPetId()));
-        return wb;
-    }
-    
-    /**
-     * Working with VISIT business domain.
-     *
-     * Map the web bean (exposition layer) to Entity (dao layer).
-     */
-    public static VisitEntity mapVisitAsEntity(@NotNull Visit wb) {
-        Objects.requireNonNull(wb);
-        VisitEntity v = new VisitEntity();
-        v.setVisitId(wb.getId());
-        v.setPetId(wb.getPet().getId());
-        v.setDescription(wb.getDescription());
-        v.setVisitDate(string2LocalDate(wb.getDate()));
-        return v;
-    }
-    
+	private MappingUtils() {
+	}
+
+	public static Owner mapEntityAsOwner(OwnerEntity entity) {
+		Objects.requireNonNull(entity);
+		return new Owner(
+				entity.id(),
+				entity.firstName(),
+				entity.lastName(),
+				entity.address(),
+				entity.city(),
+				entity.telephone(),
+				List.of());
+	}
+
+	public static OwnerEntity mapOwnerAsEntity(Owner owner) {
+		Objects.requireNonNull(owner);
+		return new OwnerEntity(
+				owner.id(),
+				owner.firstName(),
+				owner.lastName(),
+				owner.address(),
+				owner.city(),
+				owner.telephone());
+	}
+
+	public static Pet mapEntityAsPet(PetEntity entity, Map<Integer, PetType> petTypesById) {
+		Objects.requireNonNull(entity);
+		PetType type = (entity.petTypeId() != null)
+				? petTypesById.getOrDefault(entity.petTypeId(), new PetType(entity.petTypeId(), entity.petTypeName()))
+				: new PetType(null, entity.petTypeName());
+		return new Pet(
+				entity.petId(),
+				entity.name(),
+				entity.birthDate(),
+				type,
+				entity.ownerId(),
+				List.of());
+	}
+
+	public static PetEntity mapPetAsEntity(Pet pet) {
+		Objects.requireNonNull(pet);
+		Objects.requireNonNull(pet.ownerId(), "Pet ownerId must not be null");
+		Objects.requireNonNull(pet.id(), "Pet id must not be null");
+		Objects.requireNonNull(pet.type(), "Pet type must not be null");
+		return new PetEntity(
+				new PetKey(pet.ownerId(), pet.id()),
+				pet.type().id(),
+				pet.type().name(),
+				pet.name(),
+				pet.birthDate());
+	}
+
+	public static PetType mapEntityAsPetType(PetTypeEntity entity) {
+		Objects.requireNonNull(entity);
+		return new PetType(entity.id(), entity.name());
+	}
+
+	public static PetTypeEntity mapPetTypeAsEntity(PetType petType) {
+		Objects.requireNonNull(petType);
+		return new PetTypeEntity(petType.id(), petType.name());
+	}
+
+	public static Vet mapEntityAsVet(VetEntity entity, Map<Integer, VetSpecialty> specialtiesById) {
+		Objects.requireNonNull(entity);
+		List<VetSpecialty> specialties = entity.specialtyIds().stream()
+				.map(specialtiesById::get)
+				.filter(Objects::nonNull)
+				.sorted(Comparator.comparing(VetSpecialty::name))
+				.toList();
+		return new Vet(entity.id(), entity.firstName(), entity.lastName(), specialties);
+	}
+
+	public static VetEntity mapVetAsEntity(Vet vet) {
+		Objects.requireNonNull(vet);
+		Set<Integer> specialtyIds = vet.specialties().stream()
+				.map(VetSpecialty::id)
+				.filter(Objects::nonNull)
+				.collect(Collectors.toSet());
+		return new VetEntity(vet.id(), vet.firstName(), vet.lastName(), specialtyIds);
+	}
+
+	public static VetSpecialty mapEntityAsSpecialty(SpecialtyEntity entity) {
+		Objects.requireNonNull(entity);
+		return new VetSpecialty(entity.id(), entity.name());
+	}
+
+	public static SpecialtyEntity mapSpecialtyAsEntity(VetSpecialty specialty) {
+		Objects.requireNonNull(specialty);
+		return new SpecialtyEntity(specialty.id(), specialty.name());
+	}
+
+	public static Visit mapEntityAsVisit(VisitEntity entity) {
+		Objects.requireNonNull(entity);
+		return new Visit(
+				entity.visitId(),
+				entity.visitDate(),
+				entity.description(),
+				entity.petId());
+	}
+
+	public static VisitEntity mapVisitAsEntity(Visit visit) {
+		Objects.requireNonNull(visit);
+		Objects.requireNonNull(visit.petId(), "Visit petId must not be null");
+		Objects.requireNonNull(visit.id(), "Visit id must not be null");
+		return new VisitEntity(
+				new VisitKey(visit.petId(), visit.id()),
+				visit.date(),
+				visit.description());
+	}
+
 }

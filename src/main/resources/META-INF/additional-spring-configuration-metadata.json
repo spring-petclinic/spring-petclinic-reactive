@@ -1,29 +1,49 @@
 {
   "properties": [
     {
-      "name": "petclinic.astra.enable",
-      "type": "java.lang.Boolean",
-      "defaultValue": "true"
-    },
-    {
       "name": "petclinic.security.enable",
       "type": "java.lang.Boolean",
-      "defaultValue": "true"
+      "description": "Enable HTTP Basic authentication on API endpoints.",
+      "defaultValue": false
     },
     {
-      "name": "petclinic.cassandra.local-keyspace.create",
+      "name": "petclinic.astra.enable",
       "type": "java.lang.Boolean",
-      "defaultValue": "true"
+      "description": "Connect to DataStax Astra DB using a Secure Connect Bundle.",
+      "defaultValue": false
     },
     {
-      "name": "petclinic.cassandra.local-keyspace.name",
+      "name": "petclinic.astra.secure-connect-bundle",
       "type": "java.lang.String",
-      "defaultValue": "spring_petclinic"
+      "description": "Path to the DataStax Astra Secure Connect Bundle zip file."
+    },
+    {
+      "name": "petclinic.astra.username",
+      "type": "java.lang.String",
+      "description": "DataStax Astra DB client ID / username."
+    },
+    {
+      "name": "petclinic.astra.password",
+      "type": "java.lang.String",
+      "description": "DataStax Astra DB client secret / password."
+    },
+    {
+      "name": "petclinic.cassandra.create-keyspace",
+      "type": "java.lang.Boolean",
+      "description": "Automatically create the configured keyspace if it does not exist.",
+      "defaultValue": true
+    },
+    {
+      "name": "petclinic.cassandra.seed-data",
+      "type": "java.lang.Boolean",
+      "description": "Seed canonical PetClinic sample data at startup when tables are empty.",
+      "defaultValue": true
     },
     {
       "name": "petclinic.cassandra.local-keyspace.cql",
       "type": "java.lang.String",
-      "defaultValue": "CREATE KEYSPACE IF NOT EXISTS spring_petclinic WITH REPLICATION = { 'class' : 'SimpleStrategy', 'replication_factor' : 1 };"
-    }],
+      "description": "Optional custom CQL statement to create the keyspace."
+    }
+  ],
   "hints": []
 }

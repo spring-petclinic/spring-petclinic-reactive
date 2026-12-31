@@ -1,144 +1,153 @@
 package org.springframework.samples.petclinic.pet;
 
-import java.util.Arrays;
-import java.util.HashSet;
-import java.util.Objects;
-import java.util.Set;
-import java.util.UUID;
-import java.util.stream.Collectors;
+import java.util.Comparator;
+import java.util.Map;
 
-import javax.validation.constraints.NotNull;
-
-import org.springframework.beans.factory.InitializingBean;
 import org.springframework.samples.petclinic.pet.db.PetEntity;
-import org.springframework.samples.petclinic.pet.db.PetReactiveDao;
-import org.springframework.samples.petclinic.reflist.ReferenceListReactiveDao;
+import org.springframework.samples.petclinic.pet.db.PetKey;
+import org.springframework.samples.petclinic.pet.db.PetReactiveRepository;
+import org.springframework.samples.petclinic.pet.db.PetTypeEntity;
+import org.springframework.samples.petclinic.pet.db.PetTypeReactiveRepository;
+import org.springframework.samples.petclinic.utils.IdGenerator;
 import org.springframework.samples.petclinic.utils.MappingUtils;
-import org.springframework.samples.petclinic.visit.db.VisitReactiveDao;
-import org.springframework.stereotype.Component;
-import org.springframework.validation.annotation.Validated;
+import org.springframework.samples.petclinic.visit.Visit;
+import org.springframework.samples.petclinic.visit.db.VisitReactiveRepository;
+import org.springframework.stereotype.Service;
 
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 /**
- * Implementation of services for Pet. 
- * 
- * This class leverages on multiple Dao (pet, visit, reference lists) 
- * to compose data needed at UI level.
+ * Reactive business service for Pets and PetTypes.
  */
-@Component
-@Validated
-public class PetReactiveServices implements InitializingBean {
-    
-    /** Implementation of Crud for pets. */
-    private PetReactiveDao petDao;
-    
-    /** Implementation of Crud for visits. */
-    private VisitReactiveDao visitDao;
-    
-    /** Implementation of CRUD operations for references lists (here for pet types). */
-    private ReferenceListReactiveDao refDao;
+@Service
+public class PetReactiveServices {
 
-    /** Use ReferenceListReactiveDao to retrieve this list. */
-    public static final String PET_TYPE = "pet_type";
-    
-    /** Init reference list of pet types with those default values. */
-    public Set<String> default_pets_types = 
-            new HashSet<>(Arrays.asList("bird", "cat", "dog", "hamster", "lizard", "snake"));
-    
-    /**
-     * Inject through constructor.
-     */
-    public PetReactiveServices(PetReactiveDao petDao, VisitReactiveDao visitDao, 
-                               ReferenceListReactiveDao refList) {
-        this.petDao   = petDao;
-        this.visitDao = visitDao;
-        this.refDao   = refList;
-    }
-    
-    /**
-     * Spring interface {@link InitializingBean} let you execute some
-     * coode after bean has been initialized.
-     * 
-     * Here we enter default values for pet list.
-     */
-    @Override
-    public void afterPropertiesSet() throws Exception {
-        refDao.saveList(PET_TYPE, default_pets_types).subscribe();
-    }
-    
-    // --- Operations on Pets ---
-    
-    /**
-     * Fill all pets in the DB.
-     * 
-     * @implNote Be careful if your data is large or you work with a large cluster,
-     * the function do a full scan cluster but paging is not implemented 
-     * in the Angular UI.
-     */
-    public Flux<Pet> findAllPets() {
-        return Flux.from(petDao.findAll())
-                   .map(MappingUtils::mapEntityAsPet)
-                   .flatMap(visitDao::populateVisitsForPet);
-    }
+	private final PetReactiveRepository petRepository;
 
-    /**
-     * Find a pet from its identifier or empty.
-     */
-    public Mono<Pet> findPetByPetId(UUID petId) {
-        return Mono.from(petDao.findByPetId(petId))
-                     .map(MappingUtils::mapEntityAsPet)
-                     .flatMap(visitDao::populateVisitsForPet);
-    }
+	private final PetTypeReactiveRepository petTypeRepository;
 
-    /**
-     * List all pets types from DB. This list will be used in the
-     * user interface as a dropdown combo element.
-     * 
-     * @return
-     *      a set of PetType
-     */
-    public Mono<Set<PetType>> findAllPetTypes() {
-        return refDao.findReferenceList(PET_TYPE)
-                     .map(Set::stream)
-                     .map(s -> s.map(PetType::new)
-                     .collect(Collectors.toSet()));
-    }
-    
-    public Mono<Pet> createPet(Pet pet) {
-        Objects.requireNonNull(pet);
-        PetEntity pe = MappingUtils.mapPetAsEntity(pet);
-        return Mono.from(petDao.upsert(pe))
-                   .map(rr -> pe)
-                   .map(MappingUtils::mapEntityAsPet);
-    }
+	private final VisitReactiveRepository visitRepository;
 
-    public Mono<Void> deletePetById(@NotNull UUID petId) {
-        return Mono.from(petDao.findByPetId(petId)).map(petDao::delete).then();
-    }
+	private final IdGenerator idGenerator;
 
-    // -- Operations on Pet List reference. 
-    
-    public Mono<Set<String>> listPetType() {
-        return refDao.findReferenceList(PET_TYPE);
-    }
+	public PetReactiveServices(
+			PetReactiveRepository petRepository,
+			PetTypeReactiveRepository petTypeRepository,
+			VisitReactiveRepository visitRepository,
+			IdGenerator idGenerator) {
+		this.petRepository = petRepository;
+		this.petTypeRepository = petTypeRepository;
+		this.visitRepository = visitRepository;
+		this.idGenerator = idGenerator;
+	}
 
-    public Mono<PetType> addPetType(PetType value) {
-       return refDao.addToReferenceList(PET_TYPE, value.getName())
-                    .thenReturn(value);
-    }
+	// --- Pets ---
 
-    public Mono<PetType> replacePetType(String oldValue, String newValue) {
-        return refDao.removeFromReferenceList(PET_TYPE, oldValue)
-                     .then(refDao.addToReferenceList(PET_TYPE, newValue))
-                     .map(PetType::new);
-    }
+	public Flux<Pet> findAllPets() {
+		return loadPetTypesMap()
+				.flatMapMany(petTypes -> this.petRepository.findAll()
+						.sort(Comparator.comparing(PetEntity::petId))
+						.map(entity -> MappingUtils.mapEntityAsPet(entity, petTypes))
+						.concatMap(this::populateVisits));
+	}
 
-    public Mono<Void> removePetType(String value) {
-        return refDao.removeFromReferenceList(PET_TYPE, value);
-    }
+	public Mono<Boolean> petExistsForOwner(Integer ownerId, Integer petId) {
+		return this.petRepository.existsById(new PetKey(ownerId, petId));
+	}
 
-    
-    
+	public Mono<Pet> findPetById(Integer petId) {
+		return this.petRepository.findByIdPetId(petId)
+				.zipWith(loadPetTypesMap())
+				.map(tuple -> MappingUtils.mapEntityAsPet(tuple.getT1(), tuple.getT2()))
+				.flatMap(this::populateVisits);
+	}
+
+	public Mono<Pet> createPet(Pet pet) {
+		int id = (pet.id() != null) ? pet.id() : this.idGenerator.nextPetId();
+		Pet toSave = pet.withId(id);
+		return resolvePetType(toSave)
+				.flatMap(resolved -> this.petRepository.save(MappingUtils.mapPetAsEntity(resolved)))
+				.zipWith(loadPetTypesMap())
+				.map(tuple -> MappingUtils.mapEntityAsPet(tuple.getT1(), tuple.getT2()));
+	}
+
+	public Mono<Pet> updatePet(Integer petId, Pet pet) {
+		return this.petRepository.findByIdPetId(petId)
+				.flatMap(existing -> {
+					Integer targetOwnerId = (pet.ownerId() != null) ? pet.ownerId() : existing.ownerId();
+					boolean ownerChanged = !existing.ownerId().equals(targetOwnerId);
+					Pet toSave = pet.withId(petId).withOwnerId(targetOwnerId);
+					return resolvePetType(toSave)
+							.flatMap(resolved -> this.petRepository.save(MappingUtils.mapPetAsEntity(resolved)))
+							.flatMap(saved -> ownerChanged
+									? this.petRepository.delete(existing).thenReturn(saved)
+									: Mono.just(saved));
+				})
+				.flatMap(saved -> loadPetTypesMap()
+						.map(petTypes -> MappingUtils.mapEntityAsPet(saved, petTypes)))
+				.flatMap(this::populateVisits);
+	}
+
+	public Mono<Void> deletePetById(Integer petId) {
+		return this.petRepository.findByIdPetId(petId)
+				.flatMap(entity -> this.visitRepository.findByIdPetId(petId)
+						.flatMap(this.visitRepository::delete)
+						.then(this.petRepository.delete(entity)));
+	}
+
+	// --- PetTypes ---
+
+	public Flux<PetType> findAllPetTypes() {
+		return this.petTypeRepository.findAll()
+				.sort(Comparator.comparing(PetTypeEntity::id))
+				.map(MappingUtils::mapEntityAsPetType);
+	}
+
+	public Mono<PetType> findPetTypeById(Integer petTypeId) {
+		return this.petTypeRepository.findById(petTypeId)
+				.map(MappingUtils::mapEntityAsPetType);
+	}
+
+	public Mono<PetType> createPetType(PetType petType) {
+		int id = (petType.id() != null) ? petType.id() : this.idGenerator.nextPetTypeId();
+		PetType toSave = petType.withId(id);
+		return this.petTypeRepository.save(MappingUtils.mapPetTypeAsEntity(toSave))
+				.map(MappingUtils::mapEntityAsPetType);
+	}
+
+	public Mono<PetType> updatePetType(Integer petTypeId, PetType petType) {
+		PetType toSave = petType.withId(petTypeId);
+		return this.petTypeRepository.save(MappingUtils.mapPetTypeAsEntity(toSave))
+				.map(MappingUtils::mapEntityAsPetType);
+	}
+
+	public Mono<Void> deletePetType(Integer petTypeId) {
+		return this.petTypeRepository.deleteById(petTypeId);
+	}
+
+	private Mono<Pet> resolvePetType(Pet pet) {
+		if (pet.type() == null || pet.type().id() == null) {
+			return Mono.just(pet);
+		}
+		return this.petTypeRepository.findById(pet.type().id())
+				.map(MappingUtils::mapEntityAsPetType)
+				.map(type -> new Pet(pet.id(), pet.name(), pet.birthDate(), type, pet.ownerId(), pet.visits()))
+				.defaultIfEmpty(pet);
+	}
+
+	private Mono<Map<Integer, PetType>> loadPetTypesMap() {
+		return this.petTypeRepository.findAll()
+				.map(MappingUtils::mapEntityAsPetType)
+				.collectMap(PetType::id);
+	}
+
+	private Mono<Pet> populateVisits(Pet pet) {
+		return this.visitRepository.findByIdPetId(pet.id())
+				.map(MappingUtils::mapEntityAsVisit)
+				.sort(Comparator.comparing(Visit::id))
+				.collectList()
+				.map(pet::withVisits);
+	}
+
 }

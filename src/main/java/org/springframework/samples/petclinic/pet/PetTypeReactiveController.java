@@ -1,18 +1,9 @@
 package org.springframework.samples.petclinic.pet;
 
 import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
-import static org.springframework.web.bind.annotation.RequestMethod.DELETE;
-import static org.springframework.web.bind.annotation.RequestMethod.GET;
-import static org.springframework.web.bind.annotation.RequestMethod.OPTIONS;
-import static org.springframework.web.bind.annotation.RequestMethod.PATCH;
-import static org.springframework.web.bind.annotation.RequestMethod.POST;
-import static org.springframework.web.bind.annotation.RequestMethod.PUT;
-
-import java.util.Set;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -21,86 +12,77 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.util.UriComponentsBuilder;
 
-import io.swagger.annotations.Api;
-import io.swagger.annotations.ApiOperation;
-import io.swagger.annotations.ApiResponse;
-import io.swagger.annotations.ApiResponses;
-import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 /**
- * Reactive CRUD operations for Pet Types using Spring WebFlux
+ * Reactive CRUD operations for Pet Types using Spring WebFlux.
  */
 @RestController
 @RequestMapping("/petclinic/api/pettypes")
-@CrossOrigin(
- methods = {PUT, POST, GET, OPTIONS, DELETE, PATCH},
- maxAge = 3600,
- allowedHeaders = {"x-requested-with", "origin", "content-type", "accept"},
- origins = "*"
-)
-@Api(value="/petclinic/api/pettypes", tags = {"Pet Types Api"})
+@Tag(name = "Pet Types API", description = "Reactive CRUD operations for PetClinic pet types")
 public class PetTypeReactiveController {
-    
-    /** Inject service implementation layer. */
-    private PetReactiveServices petServices;
-    
-    /** Injection with controller. */
-    public PetTypeReactiveController(PetReactiveServices petServices) {
-        this.petServices = petServices;
-    }
-    
-    /**
-     * List all pet types from reference tables.
-     *
-     * @return
-     *      A set of all pets
-     */
-    @GetMapping(produces = APPLICATION_JSON_VALUE)
-    @ApiOperation(value= "Read all pet types from database", 
-                  response=PetType.class)
-    @ApiResponses({
-      @ApiResponse(code = 200, message= "List of pet types"), 
-      @ApiResponse(code = 500, message= "Internal technical error") })
-    public Mono<ResponseEntity<Set<PetType>>> getAllPetTypes() {
-        return petServices.findAllPetTypes().map(ResponseEntity::ok);
-    }
-    
-    @GetMapping(value = "/{petTypeId}", produces = APPLICATION_JSON_VALUE)
-    @ApiOperation(value= "Retrieve pet information information by its unique identifier", response=PetType.class)
-    @ApiResponses({
-        @ApiResponse(code = 200, message= "the identifier exists and related pet type is returned"), 
-        @ApiResponse(code = 400, message= "The name was not valid"), 
-        @ApiResponse(code = 500, message= "Internal technical error") })        
-    public Mono<ResponseEntity<PetType>> getType(
-            @PathVariable("petTypeId") 
-            @Parameter(required = true,example = "surgery",
-            description = "Unique identifier of a Pet Type") String name) {
-        return petServices.listPetType()
-                          .map(set -> (set.contains(name) ? 
-                        new ResponseEntity<PetType>(new PetType(name), HttpStatus.OK) :
-                        new ResponseEntity<PetType>(HttpStatus.NOT_FOUND)));
-    }
-    
-    @PostMapping(produces = APPLICATION_JSON_VALUE)
-    public Mono<ResponseEntity<PetType>> addType(@RequestBody PetType petType) {
-        return petServices.addPetType(petType).map(ResponseEntity::ok);
-    }
-    
-    @PutMapping(value = "/{petTypeId}", produces = APPLICATION_JSON_VALUE)
-    public Mono<ResponseEntity<PetType>> updatePetType(
-            @PathVariable("petTypeId") String name, 
-            @RequestBody PetType petType) {
-        petType.setId(petType.getName());
-        return petServices.replacePetType(name, petType.getName())
-                          .map(ResponseEntity::ok);
-    }
-    
-    @DeleteMapping(value = "/{petTypeId}", produces = APPLICATION_JSON_VALUE)
-    public Mono<ResponseEntity<Void>> deletePetType(@PathVariable("petTypeId") String name){
-        return petServices.removePetType(name)
-                          .then(Mono.just(new ResponseEntity<Void>(HttpStatus.NO_CONTENT)));
-    }
+
+	private final PetReactiveServices petServices;
+
+	public PetTypeReactiveController(PetReactiveServices petServices) {
+		this.petServices = petServices;
+	}
+
+	@GetMapping(produces = APPLICATION_JSON_VALUE)
+	@Operation(summary = "List all pet types")
+	public Flux<PetType> getAllPetTypes() {
+		return this.petServices.findAllPetTypes();
+	}
+
+	@GetMapping(value = "/{petTypeId}", produces = APPLICATION_JSON_VALUE)
+	@Operation(summary = "Retrieve a pet type by ID")
+	@ApiResponses({
+			@ApiResponse(responseCode = "200", description = "Pet type found"),
+			@ApiResponse(responseCode = "404", description = "Pet type not found")
+	})
+	public Mono<ResponseEntity<PetType>> getPetType(@PathVariable("petTypeId") Integer petTypeId) {
+		return this.petServices.findPetTypeById(petTypeId)
+				.map(ResponseEntity::ok)
+				.defaultIfEmpty(ResponseEntity.notFound().build());
+	}
+
+	@PostMapping(consumes = APPLICATION_JSON_VALUE, produces = APPLICATION_JSON_VALUE)
+	@Operation(summary = "Create a new pet type")
+	@ApiResponses({
+			@ApiResponse(responseCode = "201", description = "Pet type created")
+	})
+	public Mono<ResponseEntity<PetType>> addPetType(UriComponentsBuilder uc, @Valid @RequestBody PetType petType) {
+		return this.petServices.createPetType(petType.withId(null))
+				.map(created -> ResponseEntity
+						.created(uc.path("/petclinic/api/pettypes/{id}").buildAndExpand(created.id()).toUri())
+						.body(created));
+	}
+
+	@PutMapping(value = "/{petTypeId}", consumes = APPLICATION_JSON_VALUE, produces = APPLICATION_JSON_VALUE)
+	@Operation(summary = "Update a pet type by ID")
+	public Mono<ResponseEntity<PetType>> updatePetType(
+			@PathVariable("petTypeId") Integer petTypeId,
+			@Valid @RequestBody PetType petType) {
+		return this.petServices.updatePetType(petTypeId, petType)
+				.map(ResponseEntity::ok);
+	}
+
+	@DeleteMapping(value = "/{petTypeId}")
+	@Operation(summary = "Delete a pet type by ID")
+	@ApiResponses({
+			@ApiResponse(responseCode = "204", description = "Pet type deleted")
+	})
+	public Mono<ResponseEntity<Void>> deletePetType(@PathVariable("petTypeId") Integer petTypeId) {
+		return this.petServices.deletePetType(petTypeId)
+				.thenReturn(ResponseEntity.status(HttpStatus.NO_CONTENT).build());
+	}
 
 }
